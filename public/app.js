@@ -34,16 +34,17 @@ const ARROW_PATH = 'M50 6 L90 48 H64 V94 H36 V48 H10 Z';
 
 const CATS = {
   colors: {
+    // ink = readable text colour on top of this colour (white if not set)
     label: 'Colours',
     items: [
       { id: 'red', label: 'Red', hex: '#ef2b2b' },
       { id: 'blue', label: 'Blue', hex: '#1f6fff' },
-      { id: 'green', label: 'Green', hex: '#18c25a' },
-      { id: 'yellow', label: 'Yellow', hex: '#ffd60a' },
+      { id: 'green', label: 'Green', hex: '#18c25a', ink: '#111111' },
+      { id: 'yellow', label: 'Yellow', hex: '#ffd60a', ink: '#111111' },
       { id: 'purple', label: 'Purple', hex: '#9b30ff' },
-      { id: 'orange', label: 'Orange', hex: '#ff7a00' },
-      { id: 'pink', label: 'Pink', hex: '#ff4fa3' },
-      { id: 'white', label: 'White', hex: '#ffffff' },
+      { id: 'orange', label: 'Orange', hex: '#ff7a00', ink: '#111111' },
+      { id: 'pink', label: 'Pink', hex: '#ff4fa3', ink: '#111111' },
+      { id: 'white', label: 'White', hex: '#ffffff', ink: '#111111' },
       { id: 'black', label: 'Black', hex: '#000000' },
     ],
   },
@@ -78,7 +79,7 @@ const itemOf = (cat, id) => CATS[cat].items.find((i) => i.id === id);
 const DEFAULT_CONFIG = {
   sel: { colors: ['red', 'blue', 'green', 'yellow'], arrows: [], numbers: [], letters: [], shapes: [] },
   speak: { colors: false, arrows: false, numbers: false, letters: false, shapes: false },
-  combine: false, noRepeat: true, beep: false, audioOnly: false,
+  combine: false, numberBg: false, noRepeat: true, beep: false, audioOnly: false,
   background: 'dark',              // screen between cues: 'dark' | 'light'
   mode: 'timed',
   length: 1.0, randomLength: false, lengthMax: 2.0,
@@ -139,11 +140,11 @@ const Sound = {
 };
 
 /* ---------------------------- Rendering ------------------------------- */
-// stim = { cat, id, color? }  (color = colour id when combined)
-function stimKey(s) { return `${s.color ? s.color + '+' : ''}${s.cat}:${s.id}`; }
+// stim = { cat, id, color?, bg? }  (color = colour id of the symbol, bg = colour id behind it)
+function stimKey(s) { return `${s.color ? s.color + '+' : ''}${s.bg ? s.bg + '/' : ''}${s.cat}:${s.id}`; }
 function stimLabel(s, onlySpoken = null) {
-  const parts = [];
-  if (s.color && (!onlySpoken || onlySpoken.colors)) parts.push(itemOf('colors', s.color).label);
+  const parts = [], colorId = s.color || s.bg;
+  if (colorId && (!onlySpoken || onlySpoken.colors)) parts.push(itemOf('colors', colorId).label);
   if (!onlySpoken || onlySpoken[s.cat]) parts.push(itemOf(s.cat, s.id).label);
   return parts.join(' ');
 }
@@ -158,6 +159,12 @@ function glyphSvg(cat, item, fill) {
 function renderStim(el, s) {
   el.style.background = '';
   if (s.cat === 'colors') { el.innerHTML = ''; el.style.background = itemOf('colors', s.id).hex; return; }
+  if (s.bg) {
+    const bg = itemOf('colors', s.bg);
+    el.style.background = bg.hex;
+    el.innerHTML = glyphSvg(s.cat, itemOf(s.cat, s.id), bg.ink || '#ffffff');
+    return;
+  }
   const light = !!el.closest('.light');
   const fill = s.color ? itemOf('colors', s.color).hex : light ? '#111111' : '#ffffff';
   let svg = glyphSvg(s.cat, itemOf(s.cat, s.id), fill);
@@ -185,15 +192,19 @@ function makePicker(cfg) {
   const colors = sel.colors;
   const symbolCats = cats.filter((c) => c !== 'colors');
   const combine = cfg.combine && colors.length && symbolCats.length;
-  const poolCats = combine ? symbolCats : cats;
+  const numberBg = cfg.numberBg && colors.length && sel.numbers?.length;
+  // Colours used on or behind symbols are not shown as cues of their own.
+  const poolCats = combine || numberBg ? symbolCats : cats;
+  const hasBg = (cat) => numberBg && cat === 'numbers';
   let last = null;
   const one = () => {
     const cat = pickOne(poolCats);
     const s = { cat, id: pickOne(sel[cat]) };
-    if (combine) s.color = pickOne(colors);
+    if (hasBg(cat)) s.bg = pickOne(colors);
+    else if (combine) s.color = pickOne(colors);
     return s;
   };
-  const total = poolCats.reduce((n, c) => n + sel[c].length, 0) * (combine ? colors.length : 1);
+  const total = poolCats.reduce((n, c) => n + sel[c].length * (combine || hasBg(c) ? colors.length : 1), 0);
   return () => {
     let s = one();
     if (cfg.noRepeat && total > 1) for (let i = 0; i < 30 && last && stimKey(s) === stimKey(last); i++) s = one();
