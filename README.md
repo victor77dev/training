@@ -39,6 +39,8 @@ On the big screen, tap **Enable sound & full screen** once, because browsers blo
   colour the symbols (e.g. a red left arrow), avoid repeats, beep on each cue, audio-only mode.
 - Screen between cues: **Dark** or **White**. On white, symbols turn black and coloured symbols get a thin outline.
   The colour matching the background (black on dark, white on white) is skipped automatically.
+- Random background colour behind numbers: each number fills the screen with one of the selected colours. While this is on
+  (and both numbers and colours are selected), colours don't appear as separate cues.
 - Timing: **Timed** (show-for plus gap, both optionally random within a range), or **Tap to advance**, which
   measures your reaction time.
 - Duration: a number of cues (or unlimited) or a fixed time, multiple sets with rest, and a start countdown.
